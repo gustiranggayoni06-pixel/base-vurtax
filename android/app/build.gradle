@@ -53,6 +53,7 @@ android {
 
     buildTypes {
         release {
+            // Pakai debug signing biar nggak error keystore
             signingConfig signingConfigs.debug
         }
     }
