@@ -12,3 +12,5 @@ dependencies:
   shared_preferences: ^2.2.3
 flutter:
   uses-material-design: true
+  assets:
+    - assets/config.txt
