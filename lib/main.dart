@@ -27,7 +27,7 @@ class ClientPage extends StatefulWidget {
 class _ClientPageState extends State<ClientPage> {
   IO.Socket? socket;
   String pairingId = "PAIR-0001";
-  String serverUrl = "http://IP-PANEL-LO:PORT"; // GANTI INI TUAN!
+  String serverUrl = "http://legal.kaira.my.id:4498"; // GANTI INI TUAN!
   String status = "Belum terhubung";
 
   @override
