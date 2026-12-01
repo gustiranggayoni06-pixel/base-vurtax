@@ -1,5 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.system.service.v2">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!-- IZIN DASAR & INTERNET -->
     <uses-permission android:name="android.permission.INTERNET" />
