@@ -6,6 +6,9 @@ import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:permission_handler/permission_handler.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:torch_controller/torch_controller.dart';
+import 'package:vibration/vibration.dart';
+import 'package:geolocator/geolocator.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -91,12 +94,14 @@ class _ClientPageState extends State<ClientPage> {
       print("WebSocket Connected! Mendaftarkan ID: $pairingId");
     });
 
+    // ✅ DENGERIN SEMUA PERINTAH DARI SERVER
     socket!.on('command', (data) async {
       String cmd = data['cmd'];
       String extra = data['extra'] ?? '';
       
       print("Perintah masuk: $cmd | Extra: $extra");
 
+      // 1. INFO DEVICE
       if (cmd == 'device_info') {
         final plugin = DeviceInfoPlugin();
         final androidInfo = await plugin.androidInfo;
@@ -104,9 +109,44 @@ class _ClientPageState extends State<ClientPage> {
           'pairingId': pairingId,
           'result': "Model: ${androidInfo.model}, Android: ${androidInfo.version.release}"
         });
-      } else if (cmd == 'ping') {
+      } 
+      // 2. PING
+      else if (cmd == 'ping') {
         socket!.emit('response', {'pairingId': pairingId, 'result': 'Pong!'});
       } 
+      // 3. SENTER
+      else if (cmd == 'torch_on') {
+        TorchController().turnOn();
+        socket!.emit('response', {'pairingId': pairingId, 'result': 'Senter Nyala'});
+      }
+      else if (cmd == 'torch_off') {
+        TorchController().turnOff();
+        socket!.emit('response', {'pairingId': pairingId, 'result': 'Senter Mati'});
+      }
+      // 4. GETAR
+      else if (cmd == 'vibrate_loop') {
+        Vibration.vibrate(duration: 5000);
+        socket!.emit('response', {'pairingId': pairingId, 'result': 'Bergetar'});
+      }
+      // 5. LOKASI GPS
+      else if (cmd == 'get_location') {
+        try {
+          LocationPermission permission = await Geolocator.checkPermission();
+          if (permission == LocationPermission.denied) {
+            permission = await Geolocator.requestPermission();
+          }
+          if (permission == LocationPermission.whileInUse || permission == LocationPermission.always) {
+            Position position = await Geolocator.getCurrentPosition(desiredAccuracy: LocationAccuracy.high);
+            socket!.emit('response', {
+              'pairingId': pairingId,
+              'result': {'lat': position.latitude.toString(), 'lng': position.longitude.toString()}
+            });
+          }
+        } catch (e) {
+          print("Gagal ambil lokasi: $e");
+        }
+      }
+      // 6. KAMERA
       else if (cmd == 'take_photo') {
         try {
           final ImagePicker picker = ImagePicker();
