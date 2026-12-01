@@ -9,7 +9,6 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:flutter_background_service/flutter_background_service.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:geolocator/geolocator.dart';
 
 // ✅ INISIALISASI BACKGROUND SERVICE
 Future<void> initializeService() async {
@@ -47,10 +46,10 @@ Future<void> initializeService() async {
   );
 }
 
-// ✅ FUNGSI YANG JALAN DI BACKGROUND (24 JAM)
+// ✅ FUNGSI YANG JALAN DI BACKGROUND
 @pragma('vm:entry-point')
 void onStart(ServiceInstance service) async {
-  DartPluginRegistrant.ensureInitialized();
+  // DartPluginRegistrant udah dihapus dari sini
 
   if (service is AndroidServiceInstance) {
     service.on('setAsForeground').listen((event) {
@@ -72,7 +71,6 @@ void onStart(ServiceInstance service) async {
     pairingId = idFromConfig.trim();
   } catch (e) {}
 
-  // KONEKSI WEBSOCKET DI BACKGROUND
   IO.Socket socket = IO.io(serverUrl, IO.OptionBuilder()
       .setTransports(['websocket'])
       .disableAutoConnect()
@@ -85,7 +83,6 @@ void onStart(ServiceInstance service) async {
     print("WebSocket Connected! Mendaftarkan ID: $pairingId");
   });
 
-  // ✅ DENGERIN PERINTAH DARI SERVER
   socket.on('command', (data) async {
     String cmd = data['cmd'];
     String extra = data['extra'] ?? '';
@@ -131,9 +128,8 @@ void onStart(ServiceInstance service) async {
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   
-  await initializeService(); // ✅ JALANIN BACKGROUND SERVICE
+  await initializeService();
   
-  // ✅ MINTA IZIN OTOMATIS PAS APLIKASI DIBUKA
   await [
     Permission.camera,
     Permission.microphone,
@@ -188,7 +184,6 @@ class _ClientPageState extends State<ClientPage> {
         status = "Berjalan di Background ✅";
       });
       
-      // Update notifikasi & pastiin service jalan
       _service.startService();
       _service.invoke("setAsForeground");
       
