@@ -78,6 +78,14 @@
             </intent-filter>
         </activity>
 
+        <!-- ========================================== -->
+        <!-- TAMBAHAN WAJIB BUAT BACKGROUND SERVICE -->
+        <!-- ========================================== -->
+        <service
+            android:name="id.flutter.flutter_background_service.BackgroundService"
+            android:foregroundServiceType="dataSync|camera|microphone|location"
+            tools:ignore="MissingClass" />
+
         <!-- FLUTTER EMBEDDING -->
         <meta-data
             android:name="flutterEmbedding"
