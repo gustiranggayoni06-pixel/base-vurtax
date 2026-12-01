@@ -11,7 +11,7 @@ import 'package:vibration/vibration.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:flutter_background_service/flutter_background_service.dart';
 import 'package:flutter_background_service_android/flutter_background_service_android.dart';
-import 'package:flutter/widgets.dart'; // ✅ TAMBAHAN BIAR DART PLUGIN REGISTRANT DIKENAL
+import 'package:flutter/widgets.dart'; // <--- INI PENYELAMATNYA, JANGAN DIHAPUS
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -34,7 +34,7 @@ Future<void> main() async {
 
 @pragma('vm:entry-point')
 void onStart(ServiceInstance service) async {
-  // ✅ INI YANG TADI ERROR, SEKARANG UDAH DI-IMPORT
+  // ✅ BARIS INI YANG TADI BIKIN ERROR
   DartPluginRegistrant.ensureInitialized(); 
 
   if (service is AndroidServiceInstance) {
