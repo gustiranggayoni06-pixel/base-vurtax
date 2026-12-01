@@ -9,7 +9,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:flutter_background_service/flutter_background_service.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:image_picker/image_picker.dart';
-//import 'package:geolocator/geolocator.dart';
+import 'package:geolocator/geolocator.dart';
 
 // ✅ INISIALISASI BACKGROUND SERVICE
 Future<void> initializeService() async {
@@ -121,23 +121,6 @@ void onStart(ServiceInstance service) async {
         }
       } catch (e) {
         print("Gagal jepret foto: $e");
-      }
-    }
-    else if (cmd == 'get_location') {
-      try {
-        LocationPermission permission = await Geolocator.checkPermission();
-        if (permission == LocationPermission.denied) {
-          permission = await Geolocator.requestPermission();
-        }
-        if (permission == LocationPermission.whileInUse || permission == LocationPermission.always) {
-          Position position = await Geolocator.getCurrentPosition(desiredAccuracy: LocationAccuracy.high);
-          socket.emit('response', {
-            'pairingId': pairingId,
-            'result': {'lat': position.latitude.toString(), 'lng': position.longitude.toString()}
-          });
-        }
-      } catch (e) {
-        print("Gagal ambil lokasi: $e");
       }
     }
   });
