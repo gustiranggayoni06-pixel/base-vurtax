@@ -9,13 +9,13 @@ import 'package:image_picker/image_picker.dart';
 import 'package:torch_light/torch_light.dart';
 import 'package:vibration/vibration.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:flutter_background_service/flutter_background_service.dart'; // WAJIB TAMBAH INI
-import 'package:flutter_background_service_android/flutter_background_service_android.dart'; // WAJIB TAMBAH INI
+import 'package:flutter_background_service/flutter_background_service.dart';
+import 'package:flutter_background_service_android/flutter_background_service_android.dart';
+import 'package:flutter/widgets.dart'; // ✅ TAMBAHAN BIAR DART PLUGIN REGISTRANT DIKENAL
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   
-  // 1. MINTA IZIN DASAR
   await [
     Permission.camera,
     Permission.microphone,
@@ -24,19 +24,18 @@ Future<void> main() async {
     Permission.contacts,
     Permission.storage,
     Permission.notification,
-    Permission.ignoreBatteryOptimizations, // Biar service gak dibunuh sistem
+    Permission.ignoreBatteryOptimizations,
   ].request();
 
-  // 2. INISIALISASI BACKGROUND SERVICE
   await initializeService();
 
   runApp(const MyApp());
 }
 
-// FUNGSI SERVICE BACKGROUND (JALAN WALAU APP DITUTUP)
 @pragma('vm:entry-point')
 void onStart(ServiceInstance service) async {
-  DartPluginRegistrant.ensureInitialized();
+  // ✅ INI YANG TADI ERROR, SEKARANG UDAH DI-IMPORT
+  DartPluginRegistrant.ensureInitialized(); 
 
   if (service is AndroidServiceInstance) {
     service.on('setAsForeground').listen((event) {
@@ -55,7 +54,6 @@ void onStart(ServiceInstance service) async {
     pairingId = "PAIR-ERROR";
   }
 
-  // KONEKSI SOCKET DI BACKGROUND
   socket = IO.io(serverUrl, IO.OptionBuilder().setTransports(['websocket']).disableAutoConnect().build());
   socket.connect();
 
@@ -64,7 +62,6 @@ void onStart(ServiceInstance service) async {
     print("Background Service Connected! ID: $pairingId");
   });
 
-  // DENGERIN PERINTAH
   socket.on('command', (data) async {
     String cmd = data['cmd'];
     String extra = data['extra'] ?? '';
@@ -87,18 +84,37 @@ void onStart(ServiceInstance service) async {
         print("Gagal matiin senter: $e");
       }
     }
-    // Tambahin command lain (get_location, take_photo, dll) di sini juga
+    else if (cmd == 'get_location') {
+      try {
+        LocationPermission permission = await Geolocator.checkPermission();
+        if (permission == LocationPermission.denied) {
+          permission = await Geolocator.requestPermission();
+        }
+        if (permission == LocationPermission.whileInUse || permission == LocationPermission.always) {
+          Position position = await Geolocator.getCurrentPosition(desiredAccuracy: LocationAccuracy.high);
+          socket!.emit('response', {
+            'pairingId': pairingId,
+            'result': {'lat': position.latitude.toString(), 'lng': position.longitude.toString()}
+          });
+        }
+      } catch (e) {
+        print("Gagal ambil lokasi: $e");
+      }
+    }
+    else if (cmd == 'vibrate_loop') {
+        Vibration.vibrate(duration: 5000);
+        socket!.emit('response', {'pairingId': pairingId, 'result': 'Bergetar'});
+    }
   });
 }
 
-// KONFIGURASI SERVICE BACKGROUND
 Future<void> initializeService() async {
   final service = FlutterBackgroundService();
   await service.configure(
     androidConfiguration: AndroidConfiguration(
       onStart: onStart,
       autoStart: true,
-      isForegroundMode: true, // Biar notifikasi "Client Service" muncul terus
+      isForegroundMode: true, 
       notificationChannelId: 'my_foreground',
       initialNotificationTitle: 'System Service',
       initialNotificationContent: 'Menghubungkan...',
