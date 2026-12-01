@@ -26,7 +26,8 @@ apply plugin: 'kotlin-android'
 apply from: "$flutterRoot/packages/flutter_tools/gradle/flutter.gradle"
 
 android {
-    compileSdkVersion 33
+    // UBAH INI JADI 34
+    compileSdkVersion 34
 
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
@@ -44,7 +45,8 @@ android {
     defaultConfig {
         applicationId "com.system.service.v2" // ✅ SAMA KAN DENGAN PACKAGE YANG DI APK BUILDER
         minSdkVersion 23 // ✅ INI YANG BIKIN ERROR TORCH LIGHT
-        targetSdkVersion 33
+        // UBAH INI JUGA JADI 34 BIAR AMAN
+        targetSdkVersion 34 
         versionCode flutterVersionCode.toInteger()
         versionName flutterVersionName
     }
