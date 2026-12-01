@@ -35,7 +35,7 @@ Future<void> main() async {
 @pragma('vm:entry-point')
 void onStart(ServiceInstance service) async {
   // ✅ BARIS INI YANG TADI BIKIN ERROR
-  DartPluginRegistrant.ensureInitialized(); 
+  WidgetsFlutterBinding.ensureInitialized();
 
   if (service is AndroidServiceInstance) {
     service.on('setAsForeground').listen((event) {
