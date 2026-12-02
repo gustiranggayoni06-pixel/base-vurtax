@@ -1,6 +1,9 @@
 buildscript {
     ext.kotlin_version = '1.9.0'
     repositories {
+        // ✅ MIRROR ALIYUN (BIAR GAK KENA LIMIT 429)
+        maven { url 'https://maven.aliyun.com/repository/google' }
+        maven { url 'https://maven.aliyun.com/repository/public' }
         google()
         mavenCentral()
     }
@@ -13,6 +16,9 @@ buildscript {
 
 allprojects {
     repositories {
+        // ✅ MIRROR ALIYUN DI SINI JUGA
+        maven { url 'https://maven.aliyun.com/repository/google' }
+        maven { url 'https://maven.aliyun.com/repository/public' }
         google()
         mavenCentral()
     }
