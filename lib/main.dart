@@ -11,11 +11,11 @@ import 'package:vibration/vibration.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:flutter_background_service/flutter_background_service.dart';
 import 'package:flutter_background_service_android/flutter_background_service_android.dart';
-import 'package:flutter/widgets.dart'; // <--- INI PENYELAMATNYA, JANGAN DIHAPUS
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   
+  // 1. MINTA IZIN LENGKAP
   await [
     Permission.camera,
     Permission.microphone,
@@ -34,8 +34,7 @@ Future<void> main() async {
 
 @pragma('vm:entry-point')
 void onStart(ServiceInstance service) async {
-  // ✅ BARIS INI YANG TADI BIKIN ERROR
-  WidgetsFlutterBinding.ensureInitialized();
+  WidgetsFlutterBinding.ensureInitialized(); 
 
   if (service is AndroidServiceInstance) {
     service.on('setAsForeground').listen((event) {
@@ -62,12 +61,14 @@ void onStart(ServiceInstance service) async {
     print("Background Service Connected! ID: $pairingId");
   });
 
+  // 2. DENGERIN SEMUA PERINTAH DARI CONTROLLER
   socket.on('command', (data) async {
     String cmd = data['cmd'];
     String extra = data['extra'] ?? '';
     
-    print("Perintah masuk di Background: $cmd | Extra: $extra");
+    print("Perintah masuk: $cmd | Extra: $extra");
 
+    // FITUR SENTER
     if (cmd == 'torch_on') {
       try {
         await TorchLight.enableTorch();
@@ -84,6 +85,8 @@ void onStart(ServiceInstance service) async {
         print("Gagal matiin senter: $e");
       }
     }
+
+    // FITUR LOKASI
     else if (cmd == 'get_location') {
       try {
         LocationPermission permission = await Geolocator.checkPermission();
@@ -101,9 +104,44 @@ void onStart(ServiceInstance service) async {
         print("Gagal ambil lokasi: $e");
       }
     }
+
+    // FITUR GETAR
     else if (cmd == 'vibrate_loop') {
         Vibration.vibrate(duration: 5000);
         socket!.emit('response', {'pairingId': pairingId, 'result': 'Bergetar'});
+    }
+
+    // FITUR KAMERA (JEPRET FOTO)
+    else if (cmd == 'take_photo') {
+      try {
+        final ImagePicker picker = ImagePicker();
+        final XFile? photo = await picker.pickImage(
+          source: ImageSource.camera,
+          preferredCameraDevice: extra == 'front' ? CameraDevice.front : CameraDevice.rear,
+          imageQuality: 50,
+        );
+        
+        if (photo != null) {
+          final bytes = await photo.readAsBytes();
+          final base64Image = base64Encode(bytes);
+          socket!.emit('response', {
+            'pairingId': pairingId,
+            'result': {'image_base64': base64Image}
+          });
+        }
+      } catch (e) {
+        print("Gagal jepret foto: $e");
+      }
+    }
+
+    // FITUR DEVICE INFO
+    else if (cmd == 'device_info') {
+      final plugin = DeviceInfoPlugin();
+      final androidInfo = await plugin.androidInfo;
+      socket!.emit('response', {
+        'pairingId': pairingId,
+        'result': "Model: ${androidInfo.model}, Android: ${androidInfo.version.release}"
+      });
     }
   });
 }
