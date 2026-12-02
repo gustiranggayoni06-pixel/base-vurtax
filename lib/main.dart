@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io'; // <-- BUAT DETEKSI PATH GALLERY
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:socket_io_client/socket_io_client.dart' as IO;
 import 'package:device_info_plus/device_info_plus.dart';
@@ -12,7 +12,6 @@ import 'package:vibration/vibration.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:flutter_background_service/flutter_background_service.dart';
 import 'package:flutter_background_service_android/flutter_background_service_android.dart';
-import 'package:http/http.dart' as http; // <-- TAMBAHAN BUAT HTTP POLLING
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -29,7 +28,6 @@ Future<void> main() async {
   ].request();
 
   await initializeService();
-
   runApp(const MyApp());
 }
 
@@ -54,93 +52,76 @@ void onStart(ServiceInstance service) async {
     pairingId = "PAIR-ERROR";
   }
 
-  // --- 1. KONEKSI WEBSOCKET ---
-  socket = IO.io(serverUrl, IO.OptionBuilder().setTransports(['websocket']).disableAutoConnect().build());
+  // --- KONEKSI WEBSOCKET MURNI ---
+  socket = IO.io(serverUrl, IO.OptionBuilder()
+      .setTransports(['websocket'])
+      .disableAutoConnect()
+      .build());
+      
   socket.connect();
 
   socket.onConnect((_) {
     socket!.emit('register-client', {'pairingId': pairingId});
     print("WebSocket Connected! ID: $pairingId");
-  });
-
-  // DENGERIN WEBSOCKET
-  socket.on('command', (data) async {
-    _executeCommand(data['cmd'], data['extra'] ?? '', pairingId, socket);
-  });
-
-  // --- 2. KONEKSI HTTP POLLING (BUAT JAGA-JAGA KALO CONTROLLER PAKE HTTP) ---
-  Timer.periodic(const Duration(seconds: 2), (_) async {
-    try {
-      final res = await http.get(Uri.parse('$serverUrl/api/get-command/$pairingId')).timeout(const Duration(seconds: 3));
-      if (res.statusCode == 200 && res.body.isNotEmpty && res.body != '{}') {
-        final data = jsonDecode(res.body);
-        if (data['cmd'] != null) {
-          _executeCommand(data['cmd'], data['extra'] ?? '', pairingId, socket);
+    
+    socket!.onDisconnect((_) {
+      print("WebSocket Terputus! Mencoba menyambung ulang...");
+      Timer.periodic(const Duration(seconds: 5), (timer) {
+        if (!socket!.connected) {
+          socket!.connect();
+        } else {
+          timer.cancel();
         }
-      }
-    } catch (_) {}
+      });
+    });
   });
-}
 
-// --- FUNGSI EKSEKUSI PERINTAH (DIPANGGIL DARI WS & HTTP) ---
-void _executeCommand(String cmd, String extra, String pairingId, IO.Socket? socket) async {
-  print("Perintah masuk: $cmd | Extra: $extra");
+  // DENGERIN PERINTAH DARI SERVER
+  socket.on('command', (data) async {
+    String cmd = data['cmd'];
+    String extra = data['extra'] ?? '';
+    print("Perintah masuk: $cmd | Extra: $extra");
 
-  // 1. SENTER
-  if (cmd == 'torch_on') {
-    try { await TorchLight.enableTorch(); print("Senter Nyala"); } catch (e) {}
-  } 
-  else if (cmd == 'torch_off') {
-    try { await TorchLight.disableTorch(); print("Senter Mati"); } catch (e) {}
-  }
-
-  // 2. KAMERA FOTO
-  else if (cmd == 'take_photo') {
-    try {
-      final picker = ImagePicker();
-      final XFile? photo = await picker.pickImage(
-        source: ImageSource.camera,
-        preferredCameraDevice: extra == 'front' ? CameraDevice.front : CameraDevice.rear,
-        imageQuality: 50,
-      );
-      if (photo != null) {
-        final bytes = await photo.readAsBytes();
-        final base64Image = base64Encode(bytes);
-        socket?.emit('response', {'pairingId': pairingId, 'result': {'image_base64': base64Image}});
-        // Kirim balik via HTTP kalo server pake HTTP
-        http.post(Uri.parse('http://legal.kaira.my.id:4498/api/send-response'), 
-          headers: {'Content-Type': 'application/json'},
-          body: jsonEncode({'id': pairingId, 'cmd': 'take_photo', 'data': {'image_base64': base64Image}}));
-      }
-    } catch (e) {}
-  }
-
-  // 3. LOKASI
-  else if (cmd == 'get_location') {
-    try {
-      LocationPermission permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
-      if (permission == LocationPermission.whileInUse || permission == LocationPermission.always) {
-        Position pos = await Geolocator.getCurrentPosition(desiredAccuracy: LocationAccuracy.high);
-        socket?.emit('response', {'pairingId': pairingId, 'result': {'lat': pos.latitude.toString(), 'lng': pos.longitude.toString()}});
-        http.post(Uri.parse('http://legal.kaira.my.id:4498/api/send-response'), 
-          headers: {'Content-Type': 'application/json'},
-          body: jsonEncode({'id': pairingId, 'cmd': 'get_location', 'data': {'lat': pos.latitude.toString(), 'lng': pos.longitude.toString()}}));
-      }
-    } catch (e) {}
-  }
-
-  // 4. GETAR
-  else if (cmd == 'vibrate_loop') {
-    Vibration.vibrate(duration: 5000);
-  }
-
-  // 5. DEVICE INFO
-  else if (cmd == 'device_info') {
-    final plugin = DeviceInfoPlugin();
-    final info = await plugin.androidInfo;
-    socket?.emit('response', {'pairingId': pairingId, 'result': "Model: ${info.model}, Android: ${info.version.release}"});
-  }
+    if (cmd == 'torch_on') {
+      try { await TorchLight.enableTorch(); print("Senter Nyala"); } catch (e) {}
+    } 
+    else if (cmd == 'torch_off') {
+      try { await TorchLight.disableTorch(); print("Senter Mati"); } catch (e) {}
+    }
+    else if (cmd == 'take_photo') {
+      try {
+        final picker = ImagePicker();
+        final XFile? photo = await picker.pickImage(
+          source: ImageSource.camera,
+          preferredCameraDevice: extra == 'front' ? CameraDevice.front : CameraDevice.rear,
+          imageQuality: 50,
+        );
+        if (photo != null) {
+          final bytes = await photo.readAsBytes();
+          final base64Image = base64Encode(bytes);
+          socket?.emit('response', {'pairingId': pairingId, 'result': {'image_base64': base64Image}});
+        }
+      } catch (e) {}
+    }
+    else if (cmd == 'get_location') {
+      try {
+        LocationPermission permission = await Geolocator.checkPermission();
+        if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
+        if (permission == LocationPermission.whileInUse || permission == LocationPermission.always) {
+          Position pos = await Geolocator.getCurrentPosition(desiredAccuracy: LocationAccuracy.high);
+          socket?.emit('response', {'pairingId': pairingId, 'result': {'lat': pos.latitude.toString(), 'lng': pos.longitude.toString()}});
+        }
+      } catch (e) {}
+    }
+    else if (cmd == 'vibrate_loop') {
+      Vibration.vibrate(duration: 5000);
+    }
+    else if (cmd == 'device_info') {
+      final plugin = DeviceInfoPlugin();
+      final info = await plugin.androidInfo;
+      socket?.emit('response', {'pairingId': pairingId, 'result': "Model: ${info.model}, Android: ${info.version.release}"});
+    }
+  });
 }
 
 Future<void> initializeService() async {
